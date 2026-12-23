@@ -554,6 +554,7 @@ const platformApproveHandler = async (req, res) => {
         title: 'Withdrawal approved',
         body: `Your withdrawal of ${requestRow.amount} was approved and submitted on-chain.`,
         link: `/campaigns/${requestRow.campaign_id}`,
+        idempotency_key: `withdrawal_approved_${requestRow.id}`,
       }).catch(() => {});
     }
 
@@ -734,6 +735,7 @@ router.post('/:id/reject', requireAuth, requirePlatformApprover, async (req, res
         title: 'Withdrawal rejected',
         body: `Your withdrawal request was rejected. Reason: ${reason}`,
         link: `/campaigns/${requestRow.campaign_id}`,
+        idempotency_key: `withdrawal_rejected_${requestRow.id}`,
       }).catch(() => {});
     }
 

@@ -677,4 +677,51 @@ router.get('/refund-queue', async (req, res) => {
   }
 });
 
+/**
+ * GET /api/admin/institutions/:id
+ * Get institution details with degree from credential metadata
+ * Reads nested credentialData.degree with legacy flat-metadata fallback
+ */
+router.get('/institutions/:id', requireAuth, requireAdmin, async (req, res) => {
+  try {
+    const { id } = req.params;
+
+    // Fetch campaign data (used as institution proxy in this system)
+    const { rows: campaignRows } = await db.query(
+      `SELECT id, title, description, status, created_at,
+              metadata->>'degree' as flat_degree,
+              metadata->>'credentialData' as credential_data_raw,
+              (metadata->>'credentialData')::jsonb->>'degree' as nested_degree
+       FROM campaigns WHERE id = $1`,
+      [id]
+    );
+
+    if (!campaignRows.length) {
+      return res.status(404).json({ error: 'Institution/campaign not found' });
+    }
+
+    const campaign = campaignRows[0];
+
+    // Read degree with fallback: credentialData.degree > flat metadata.degree
+    let degree = campaign.nested_degree;
+    if (!degree) {
+      degree = campaign.flat_degree;
+    }
+
+    res.json({
+      id: campaign.id,
+      title: campaign.title,
+      degree: degree || null,
+      metadata: {
+        flat_degree: campaign.flat_degree,
+        credential_data_raw: campaign.credential_data_raw,
+        nested_degree: campaign.nested_degree,
+      },
+    });
+  } catch (err) {
+    logger.error('Error fetching institution details', { error: err.message, institutionId: req.params.id });
+    res.status(500).json({ error: 'Failed to fetch institution details' });
+  }
+});
+
 module.exports = router;
